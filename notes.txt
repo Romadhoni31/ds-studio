@@ -1,0 +1,106 @@
+==================================================
+TERMUX DATA SCIENCE STUDIO (FLASK + SQLITE)
+Panduan Lengkap: Setup, Git, Backup & Restore
+==================================================
+
+1. PERSIAPAN TERMUX & DEPENDENSI
+--------------------------------------------------
+pkg update -y && pkg install -y python python-pip sqlite git
+termux-setup-storage
+
+# Install Flask (global, tanpa .venv)
+pip install --break-system-packages flask
+# Jika error, pakai: pip install flask
+# Atau paket sistem: pkg install -y python-flask
+
+# Cek instalasi
+python -c "import flask, sqlite3; print('flask:', flask.__version__)"
+
+
+2. STRUKTUR FOLDER PROYEK
+--------------------------------------------------
+~/ds-app/
+├── app.py                 (Aplikasi utama Flask)
+├── notes.txt              (Catatan panduan ini)
+├── .gitignore             (Mengecualikan DB & CSV besar dari Git)
+└── data/
+    ├── workspace.db       (Database SQLite lokal)
+    └── test_penjualan.csv (Contoh data uji)
+
+
+3. MENJALANKAN APLIKASI
+--------------------------------------------------
+cd ~/ds-app
+python app.py
+
+Buka di browser HP:
+http://127.0.0.1:8000
+
+Stop server: Ctrl + C
+
+
+4. WORKFLOW GIT (KODE & DOKUMENTASI)
+--------------------------------------------------
+# Inisialisasi awal
+cd ~/ds-app
+git init
+git branch -M main
+git add app.py notes.txt .gitignore data/test_penjualan.csv
+git commit -m "Initial Termux Data Science Studio"
+
+# Hubungkan ke remote privat & push
+git remote add origin <URL_REPO_GIT>
+git push -u origin main
+
+# Update rutin setelah edit app.py / notes.txt
+git status
+git add app.py notes.txt .gitignore
+git commit -m "Update workflow"
+git push
+
+
+5. BACKUP (KODE VIA GIT + DATA KE /sdcard)
+--------------------------------------------------
+# A. Backup data (workspace.db + CSV) ke penyimpanan internal
+mkdir -p /sdcard/Backup/ds-studio
+cp ~/ds-app/data/workspace.db /sdcard/Backup/ds-studio/ 2>/dev/null || true
+cp ~/ds-app/data/*.csv /sdcard/Backup/ds-studio/ 2>/dev/null || true
+
+# B. Backup paket lengkap (termasuk kode) jadi 1 arsip .tar.gz
+tar -czf /sdcard/Backup/ds-studio/ds-app-$(date +%Y%m%d).tar.gz -C ~ ds-app
+
+# C. Pastikan perubahan kode sudah di-commit & di-push ke Git
+cd ~/ds-app && git status
+
+
+6. RESTORE (TERMUX BARU / SETELAH RESET DATA)
+--------------------------------------------------
+pkg update -y && pkg install -y python python-pip sqlite git
+termux-setup-storage
+pip install --break-system-packages flask || pip install flask
+
+# Cara A: Clone dari repo Git (kode) + salin data dari /sdcard
+git clone <URL_REPO_GIT> ~/ds-app
+mkdir -p ~/ds-app/data
+cp /sdcard/Backup/ds-studio/workspace.db ~/ds-app/data/ 2>/dev/null || true
+cp /sdcard/Backup/ds-studio/*.csv ~/ds-app/data/ 2>/dev/null || true
+
+# Cara B: Restore penuh dari arsip .tar.gz (jika tidak ada koneksi Git)
+tar -xzf /sdcard/Backup/ds-studio/ds-app-YYYYMMDD.tar.gz -C ~
+
+# Jalankan
+cd ~/ds-app
+python app.py
+
+
+7. TROUBLESHOOTING CEPAT
+--------------------------------------------------
+- ModuleNotFoundError: No module named 'flask'
+  -> Cek: which -a python pip
+  -> Install: pip install --break-system-packages flask
+
+- Error "Path di luar direktori yang diizinkan"
+  -> Pindahkan CSV ke ~/ds-app/data/ atau /sdcard/Download/
+
+- git push ditolak (auth / permission)
+  -> Gunakan Personal Access Token atau SSH key yang terdaftar di akun Git.

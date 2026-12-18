@@ -1,0 +1,11 @@
+id,tanggal,produk,kategori,jumlah,harga,kota
+1,2026-12-01,Kopi Susu,Minuman,12,18000,Jember
+2,2026-12-01,Roti Bakar,Makanan,4,15000,Jember
+3,2026-12-02,Teh Tarik,Minuman,,12000,Ambulu
+4,2026-12-02,Kopi Susu,Minuman,12,18000,Jember
+5,03/12/2026,Nasi Goreng,Makanan,7,22000,Jember
+6,2026-12-03,Es Jeruk,Minuman,0,10000,
+7,2026-12-04,Mie Ayam,Makanan,9,16000,Lumajang
+8,2026-12-04,Kopi Hitam,Minuman,15,-5000,Ambulu
+9,2026-12-05,,Makanan,3,20000,Jember
+10,2026-12-05,Donat Coklat,Makanan,abc,9000,Bondowoso
