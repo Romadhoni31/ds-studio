@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+import time
 from pathlib import Path
 
 from flask import Blueprint, current_app, jsonify, request
@@ -24,14 +25,16 @@ def _open_readonly_conn():
     if not path_obj.exists():
         return None, False
 
-    # Buka URI read-only jika didukung SQLite; fallback ke koneksi biasa bila gagal.
-    try:
-        uri = f"{path_obj.resolve().as_uri()}?mode=ro"
-        conn = sqlite3.connect(uri, uri=True)
-        return conn, True
-    except sqlite3.Error:
-        conn = sqlite3.connect(str(path_obj))
-        return conn, True
+    uri = f"{path_obj.resolve().as_uri()}?mode=ro"
+    conn = sqlite3.connect(uri, uri=True, timeout=5.0)
+    timeout_sec = float(current_app.config.get("SQL_GUARD_QUERY_TIMEOUT_SEC", 5.0))
+    deadline = time.monotonic() + timeout_sec
+
+    def _progress_handler() -> int:
+        return 1 if time.monotonic() > deadline else 0
+
+    conn.set_progress_handler(_progress_handler, 10000)
+    return conn, True
 
 
 @sql_guard_bp.post("/query")
@@ -66,6 +69,10 @@ def run_guarded_query():
                 "rows": rows,
             }
         ), 200
+    except sqlite3.OperationalError as exc:
+        msg = str(exc).lower()
+        status = 408 if "interrupt" in msg else 400
+        return jsonify({"error": f"SQLite error: {exc}", "guarded_sql": guarded_sql}), status
     except sqlite3.Error as exc:
         return jsonify({"error": f"SQLite error: {exc}", "guarded_sql": guarded_sql}), 400
     finally:

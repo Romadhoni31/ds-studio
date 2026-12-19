@@ -349,6 +349,8 @@ def audit_reconcile():
 
     try:
         report = reconcile_snapshots(conn, base_id, target_id, mutations, tolerance=tolerance)
+    except LookupError as exc:
+        return jsonify({"error": str(exc)}), 404
         fmt = (
             request.args.get("format")
             or form.get("format")

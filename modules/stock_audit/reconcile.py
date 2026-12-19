@@ -77,6 +77,16 @@ def _load_snapshot_map(conn: sqlite3.Connection, snapshot_id: int) -> dict[str, 
     return out
 
 
+
+
+def _assert_snapshot_exists(conn: Any, snapshot_id: int, label: str) -> None:
+    row = conn.execute(
+        "SELECT 1 FROM stock_snapshots WHERE id = ? LIMIT 1",
+        (snapshot_id,),
+    ).fetchone()
+    if row is None:
+        raise LookupError(f"{label} snapshot_id={snapshot_id} tidak ditemukan.")
+
 def reconcile_snapshots(
     conn: sqlite3.Connection,
     base_snapshot_id: int,
@@ -164,6 +174,14 @@ def reconcile_to_json(report: dict[str, Any], indent: int = 2) -> str:
     return json.dumps(report, ensure_ascii=False, indent=indent)
 
 
+
+
+def _sanitize_csv_cell(value: Any) -> str:
+    text = "" if value is None else str(value)
+    if text.startswith(("=", "+", "-", "@", "\t", "\r")):
+        return "'" + text
+    return text
+
 def reconcile_to_csv(report: dict[str, Any]) -> str:
     buf = io.StringIO()
     fieldnames = [
@@ -188,5 +206,5 @@ def reconcile_to_csv(report: dict[str, Any]) -> str:
         refs = out_row["refs"]
         if isinstance(refs, list):
             out_row["refs"] = "|".join(str(x) for x in refs)
-        writer.writerow(out_row)
+        writer.writerow({k: _sanitize_csv_cell(v) for k, v in out_row.items()})
     return buf.getvalue()

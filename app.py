@@ -28,6 +28,23 @@ app.register_blueprint(stock_audit_bp, url_prefix="/audit")
 from modules.sql_guard.routes import sql_guard_bp
 app.register_blueprint(sql_guard_bp, url_prefix="/sql")
 
+app.config.setdefault("MAX_CONTENT_LENGTH", 2 * 1024 * 1024)
+
+
+@app.before_request
+def _api_token_guard():
+    from flask import jsonify, request
+
+    token = app.config.get("DS_STUDIO_API_TOKEN") or __import__("os").getenv("DS_STUDIO_API_TOKEN", "").strip()
+    if not token:
+        return None
+    if request.path.startswith(("/audit", "/sql")):
+        provided = request.headers.get("X-API-Key", "")
+        if provided != token:
+            return jsonify({"error": "Unauthorized"}), 401
+    return None
+
+
 
 STYLE = """
 <style>
