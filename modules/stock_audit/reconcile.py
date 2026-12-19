@@ -156,3 +156,37 @@ def reconcile_snapshots(
         },
         "items": items,
     }
+
+
+def reconcile_to_json(report: dict[str, Any], indent: int = 2) -> str:
+    import json
+
+    return json.dumps(report, ensure_ascii=False, indent=indent)
+
+
+def reconcile_to_csv(report: dict[str, Any]) -> str:
+    buf = io.StringIO()
+    fieldnames = [
+        "sku",
+        "name",
+        "base_qty",
+        "target_qty",
+        "actual_delta",
+        "in_qty",
+        "out_qty",
+        "net_mutation",
+        "expected_target_qty",
+        "unexplained_delta",
+        "mutation_count",
+        "refs",
+        "status",
+    ]
+    writer = csv.DictWriter(buf, fieldnames=fieldnames)
+    writer.writeheader()
+    for row in report.get("items", []):
+        out_row = {k: row.get(k, "") for k in fieldnames}
+        refs = out_row["refs"]
+        if isinstance(refs, list):
+            out_row["refs"] = "|".join(str(x) for x in refs)
+        writer.writerow(out_row)
+    return buf.getvalue()

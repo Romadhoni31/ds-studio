@@ -349,6 +349,27 @@ def audit_reconcile():
 
     try:
         report = reconcile_snapshots(conn, base_id, target_id, mutations, tolerance=tolerance)
+        fmt = (
+            request.args.get("format")
+            or form.get("format")
+            or req_json.get("format")
+            or ""
+        ).strip().lower()
+        if not fmt and "text/csv" in (request.headers.get("Accept") or "").lower():
+            fmt = "csv"
+
+        if fmt == "csv":
+            from flask import Response
+            from modules.stock_audit.reconcile import reconcile_to_csv
+
+            csv_body = reconcile_to_csv(report)
+            filename = f"reconcile_{base_id}_to_{target_id}.csv"
+            return Response(
+                csv_body,
+                status=200,
+                mimetype="text/csv; charset=utf-8",
+                headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+            )
         return jsonify(report), 200
     finally:
         if own_conn:
