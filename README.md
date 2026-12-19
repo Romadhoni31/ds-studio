@@ -1,50 +1,33 @@
-# Termux Data Science Studio
+# ds-studio
 
-Aplikasi web lokal berbasis **Python (Flask)** dan **SQLite** untuk EDA, audit kualitas data, *cleaning* 1-klik, SQL *query*, dan *export* CSV langsung di Android via **Termux** tanpa `pandas` dan tanpa *virtual environment*.
+Aplikasi Flask untuk analisis data lokal, audit mutasi stok (rekonsiliasi snapshot & ekspor CSV/JSON), serta kueri SQLite read-only yang dijaga SQL Guard.
 
 ## Fitur Utama
+- Audit Mutasi Stok (modules/stock_audit): rekonsiliasi snapshot stok dengan mutasi masuk/keluar, validasi eksistensi snapshot (HTTP 404 jika tidak ada), dan ekspor CSV/JSON dengan sanitasi formula injection.
+- SQL Guard (modules/sql_guard): eksekusi kueri SELECT / WITH ... SELECT read-only dengan pemblokiran multi-statement, keyword berbahaya (termasuk EXPLAIN), pembatasan LIMIT otomatis, koneksi URI mode=ro, dan progress handler timeout.
+- Hardening Flask (app.py): pembatasan ukuran payload (MAX_CONTENT_LENGTH, default 2 MB) dan proteksi token opsional via DS_STUDIO_API_TOKEN (header X-API-Key) untuk rute /audit dan /sql.
 
-- **Import CSV dari Path Lokal:** Import file CSV dari `~/ds-app`, `~`, dan `/sdcard` ke tabel SQLite.
-- **Daftar Tabel, Statistik & Export Cepat:** Lihat jumlah baris/kolom, buka statistik kolom (`/stats/<table>`), dan unduh tabel utuh ke CSV (`/export-table/<table>`).
-- **Visual Query Builder & Preset 1-Klik:** Agregasi (`COUNT`, `SUM`, `AVG`, `MIN`, `MAX`), `GROUP BY`, filter, *sort*, serta preset `Preview 20`, `Total Baris`, `Cek Kosong`, `Cek Duplikat`, `Duplikat Kunci`, `Top Kategori`, `Sampel Acak`, `Angka <= 0`, dan `Cek Spasi/Case`.
-- **Cleaning 1-Klik ke Tabel Baru:** *Trim* spasi, hapus baris kosong total, hapus duplikat (penuh atau berdasarkan kolom kunci), dan isi *missing value* (`none`, `custom`, `mean`, `median`, `mode`) tanpa menimpa tabel asli.
-- **SQL Playground & Export Hasil:** Jalankan *query* SQL manual dan *export* hasil *query* baca (`SELECT`, `WITH`, `PRAGMA`) ke CSV.
+## Struktur Singkat
+- app.py: inisialisasi Flask, registrasi blueprint (/audit, /sql), batas payload, dan guard token.
+- modules/stock_audit/: skema DB, ingest, rekonsiliasi, ekspor, dan rute /audit.
+- modules/sql_guard/: validasi query, limit enforcement, dan rute /sql.
+- tests/: unit test modul dan endpoint.
 
-## Struktur Folder
+## Konfigurasi Environment
+- STOCK_AUDIT_DB_PATH: path file SQLite untuk audit stok (default: data/stock_audit.db)
+- SQL_GUARD_DB_PATH: path file SQLite untuk SQL Guard (default: fallback ke STOCK_AUDIT_DB_PATH / data/stock_audit.db)
+- SQL_GUARD_MAX_LIMIT: batas maksimum baris hasil kueri (default: 1000)
+- SQL_GUARD_QUERY_TIMEOUT_SEC: batas waktu eksekusi kueri SQLite dalam detik (default: 5.0)
+- DS_STUDIO_API_TOKEN: jika diisi, wajibkan header X-API-Key pada /audit dan /sql (default: kosong / nonaktif)
 
-```text
-~/ds-app/
-├── app.py                 # Aplikasi utama Flask
-├── notes.txt              # Catatan setup, Git, backup & restore
-├── README.md              # Dokumentasi repositori
-├── .gitignore             # Mengecualikan DB & CSV besar dari Git
-└── data/
-    ├── workspace.db       # Database SQLite lokal (di-ignore)
-    └── test_penjualan.csv # Contoh data uji
-```
+## Menjalankan & Pengujian (Termux)
+python -m unittest discover -s tests -v
 
-## Menjalankan di Termux
-
-```bash
-pkg update -y && pkg install -y python python-pip sqlite git
-termux-setup-storage
-pip install --break-system-packages flask || pip install flask
-
-cd ~/ds-app
+mkdir -p "$PREFIX/tmp"
+export STOCK_AUDIT_DB_PATH="$PREFIX/tmp/e2e_stock_audit.db"
+export SQL_GUARD_DB_PATH="$PREFIX/tmp/e2e_stock_audit.db"
 python app.py
-```
 
-Buka di browser: `http://127.0.0.1:8000` (hentikan server dengan `Ctrl + C`).
-
-## Backup & Restore
-
-- **Kode:** Simpan dan *push* ke `https://github.com/Romadhoni31/ds-studio.git`.
-- **Data lokal (`workspace.db` & CSV):** Salin ke `/sdcard/Backup/ds-studio/` agar riwayat Git tetap ringan:
-
-```bash
-mkdir -p /sdcard/Backup/ds-studio
-cp ~/ds-app/data/workspace.db /sdcard/Backup/ds-studio/ 2>/dev/null || true
-cp ~/ds-app/data/*.csv /sdcard/Backup/ds-studio/ 2>/dev/null || true
-```
-
-Detail lengkap *workflow*, arsip `.tar.gz`, dan *troubleshooting* ada di `notes.txt`.
+## Catatan Keamanan
+- Jangan mengekspos endpoint /sql/query ke jaringan publik tanpa autentikasi dan pembatasan jaringan yang memadai.
+- Bersihkan file uji di $PREFIX/tmp setelah selesai smoke test.
