@@ -90,8 +90,12 @@ def run_stock_diff(conn: sqlite3.Connection, base_id: int, target_id: int, cfg: 
                     )
                 )
 
-        if delta == 0 and b["row_hash"] != t["row_hash"]:
-            findings.append(AuditFinding(sku, "silent_meta_change", "low", b_qty, t_qty, 0.0, "Qty sama, nama/lokasi/hash berubah"))
+        sku_findings_before = len(findings)
+        if delta == 0 and b["row_hash"] != t["row_hash"] and len(findings) == sku_findings_before:
+            # Cek apakah sudah ada cost_drift/negative_qty untuk SKU ini di run_stock_diff
+            has_other = any(f.sku == sku and f.kind != "silent_meta_change" for f in findings)
+            if not has_other:
+                findings.append(AuditFinding(sku, "silent_meta_change", "low", b_qty, t_qty, 0.0, "Qty sama, nama/lokasi/hash berubah"))
 
     return {
         "summary": {
