@@ -275,3 +275,81 @@ def near_duplicates():
 
     pairs = find_near_duplicate_names(rows, threshold=threshold)
     return jsonify({"snapshot_id": snapshot_id, "threshold": threshold, "pairs": pairs})
+
+
+def _load_mutations_from_request(req):
+    from modules.stock_audit.reconcile import MutationRow, parse_mutations_csv
+
+    if "mutations_file" in req.files and req.files["mutations_file"].filename:
+        raw = req.files["mutations_file"].read()
+        return parse_mutations_csv(raw)
+
+    payload = req.get_json(silent=True) or {}
+    if isinstance(payload.get("mutations_csv"), str) and payload["mutations_csv"].strip():
+        return parse_mutations_csv(payload["mutations_csv"])
+
+    mutations = []
+    for item in payload.get("mutations") or []:
+        sku = str(item.get("sku", "")).strip().upper()
+        if not sku:
+            continue
+        qty = float(item.get("qty", 0))
+        direction = str(item.get("direction", "")).strip().lower()
+        if direction in {"out", "keluar", "outbound", "issue", "kirim", "sale", "jual", "waste", "rusak"}:
+            signed_qty = -abs(qty)
+            norm_dir = "out"
+        else:
+            signed_qty = abs(qty) if direction in {"in", "masuk", "inbound", "return", "retur", "restock"} else qty
+            norm_dir = "in" if signed_qty >= 0 else "out"
+        mutations.append(
+            MutationRow(
+                sku=sku,
+                signed_qty=signed_qty,
+                direction=norm_dir,
+                ref=str(item.get("ref", "")).strip(),
+                note=str(item.get("note", "")).strip(),
+            )
+        )
+    return mutations
+
+
+@stock_audit_bp.post("/reconcile")
+def audit_reconcile():
+    from flask import current_app, jsonify, request
+    from modules.stock_audit.reconcile import reconcile_snapshots
+
+    req_json = request.get_json(silent=True) or {}
+    form = request.form or {}
+
+    try:
+        base_id = int(form.get("base_snapshot_id") or req_json.get("base_snapshot_id"))
+        target_id = int(form.get("target_snapshot_id") or req_json.get("target_snapshot_id"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "base_snapshot_id dan target_snapshot_id wajib berupa integer."}), 400
+
+    tolerance_raw = form.get("tolerance") or req_json.get("tolerance") or 1e-6
+    try:
+        tolerance = float(tolerance_raw)
+    except (TypeError, ValueError):
+        return jsonify({"error": "tolerance harus berupa angka."}), 400
+
+    try:
+        mutations = _load_mutations_from_request(request)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    conn = current_app.config.get("STOCK_AUDIT_DB_CONN")
+    own_conn = False
+    if conn is None:
+        import sqlite3
+        db_path = current_app.config.get("STOCK_AUDIT_DB_PATH", "data/stock_audit.db")
+        Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(db_path)
+        own_conn = True
+
+    try:
+        report = reconcile_snapshots(conn, base_id, target_id, mutations, tolerance=tolerance)
+        return jsonify(report), 200
+    finally:
+        if own_conn:
+            conn.close()
