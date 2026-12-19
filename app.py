@@ -25,6 +25,9 @@ app = Flask(__name__)
 from modules.stock_audit.routes import stock_audit_bp
 app.register_blueprint(stock_audit_bp, url_prefix="/audit")
 
+from modules.sql_guard.routes import sql_guard_bp
+app.register_blueprint(sql_guard_bp, url_prefix="/sql")
+
 
 STYLE = """
 <style>
