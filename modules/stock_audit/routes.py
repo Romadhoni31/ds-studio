@@ -315,8 +315,8 @@ def _load_mutations_from_request(req):
 
 @stock_audit_bp.post("/reconcile")
 def audit_reconcile():
-    from flask import current_app, jsonify, request
-    from modules.stock_audit.reconcile import reconcile_snapshots
+    from flask import Response, current_app, jsonify, request
+    from modules.stock_audit.reconcile import reconcile_snapshots, reconcile_to_csv
 
     req_json = request.get_json(silent=True) or {}
     form = request.form or {}
@@ -342,6 +342,7 @@ def audit_reconcile():
     own_conn = False
     if conn is None:
         import sqlite3
+
         db_path = current_app.config.get("STOCK_AUDIT_DB_PATH", "data/stock_audit.db")
         Path(db_path).parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(db_path)
@@ -349,28 +350,28 @@ def audit_reconcile():
 
     try:
         report = reconcile_snapshots(conn, base_id, target_id, mutations, tolerance=tolerance)
-        fmt = (
-            request.args.get("format")
-            or form.get("format")
-            or req_json.get("format")
-            or ""
-        ).strip().lower()
-        if not fmt and "text/csv" in (request.headers.get("Accept") or "").lower():
-            fmt = "csv"
-
-        if fmt == "csv":
-            from flask import Response
-            from modules.stock_audit.reconcile import reconcile_to_csv
-
-            csv_body = reconcile_to_csv(report)
-            filename = f"reconcile_{base_id}_to_{target_id}.csv"
-            return Response(
-                csv_body,
-                status=200,
-                mimetype="text/csv; charset=utf-8",
-                headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-            )
-        return jsonify(report), 200
+    except LookupError as exc:
+        return jsonify({"error": str(exc)}), 404
     finally:
         if own_conn:
             conn.close()
+
+    fmt = (
+        request.args.get("format")
+        or form.get("format")
+        or req_json.get("format")
+        or ""
+    ).strip().lower()
+    if not fmt and "text/csv" in (request.headers.get("Accept") or "").lower():
+        fmt = "csv"
+
+    if fmt == "csv":
+        csv_body = reconcile_to_csv(report)
+        filename = f"reconcile_{base_id}_to_{target_id}.csv"
+        return Response(
+            csv_body,
+            status=200,
+            mimetype="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    return jsonify(report), 200

@@ -23,9 +23,11 @@ FORBIDDEN_KEYWORDS = {
     "RELEASE",
     "GRANT",
     "REVOKE",
+    "EXPLAIN",
 }
 
 _TOKEN_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+MAX_SQL_LENGTH = 8192
 
 
 class QueryGuardError(ValueError):
@@ -92,17 +94,26 @@ def strip_sql_comments(sql: str) -> str:
 
 
 def _validate_single_read_statement(cleaned: str) -> str:
+    if len(cleaned) > MAX_SQL_LENGTH:
+        raise QueryGuardError(f"Query SQL melebihi batas panjang ({MAX_SQL_LENGTH} karakter).")
+
     stripped = cleaned.strip().rstrip(";").strip()
     if not stripped:
         raise QueryGuardError("Query SQL kosong.")
     if ";" in stripped:
         raise QueryGuardError("Multi-statement SQL tidak diizinkan.")
 
-    upper_head = stripped.lstrip("(").upper()
-    if not (upper_head.startswith("SELECT ") or upper_head.startswith("WITH ")):
+    upper_head = re.sub(r"^\(+", "", stripped).lstrip().upper()
+    if not (
+        upper_head.startswith("SELECT ")
+        or upper_head.startswith("SELECT\n")
+        or upper_head.startswith("SELECT\t")
+        or upper_head.startswith("WITH ")
+        or upper_head.startswith("WITH\n")
+        or upper_head.startswith("WITH\t")
+    ):
         raise QueryGuardError("Hanya query SELECT atau WITH ... SELECT yang diizinkan.")
 
-    # Mask string literals before keyword scan so data filters like WHERE status = 'DELETE' stay valid.
     no_literals = re.sub(r"'(?:''|[^'])*'", "''", stripped)
     for match in _TOKEN_RE.finditer(no_literals):
         token = match.group(0).upper()
