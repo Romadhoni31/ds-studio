@@ -22,6 +22,10 @@ OPS = {"=", "!=", ">", ">=", "<", "<=", "CONTAINS", "IS_EMPTY", "NOT_EMPTY"}
 
 app = Flask(__name__)
 
+from modules.stock_audit.routes import stock_audit_bp
+app.register_blueprint(stock_audit_bp, url_prefix="/audit")
+
+
 STYLE = """
 <style>
   body { font-family: system-ui, sans-serif; background:#0f172a; color:#e2e8f0; margin:0; padding:16px; }
