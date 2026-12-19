@@ -94,6 +94,8 @@ def reconcile_snapshots(
     mutations: list[MutationRow],
     tolerance: float = 1e-6,
 ) -> dict[str, Any]:
+    _assert_snapshot_exists(conn, base_snapshot_id, 'Base')
+    _assert_snapshot_exists(conn, target_snapshot_id, 'Target')
     base_map = _load_snapshot_map(conn, base_snapshot_id)
     target_map = _load_snapshot_map(conn, target_snapshot_id)
 
