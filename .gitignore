@@ -7,3 +7,5 @@ data/*.db-wal
 data/*.db-shm
 data/*.csv
 !data/test_penjualan.csv
+data/stock_snapshots/
+data/*.db*
