@@ -31,3 +31,4 @@ python app.py
 ## Catatan Keamanan
 - Jangan mengekspos endpoint /sql/query ke jaringan publik tanpa autentikasi dan pembatasan jaringan yang memadai.
 - Bersihkan file uji di $PREFIX/tmp setelah selesai smoke test.
+# catatan
